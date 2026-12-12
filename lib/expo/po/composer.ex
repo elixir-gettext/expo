@@ -30,7 +30,7 @@ defmodule Expo.PO.Composer do
       dump_extracted_comments(t.extracted_comments, line_prefix),
       dump_references(t.references, line_prefix),
       dump_flags(t.flags, line_prefix),
-      dump_previous_messages(t.previous_messages, line_prefix),
+      dump_previous_messages(t.previous_messages, obsolete),
       dump_msgctxt(t.msgctxt, line_prefix),
       dump_kw_and_strings("msgid", t.msgid, line_prefix),
       dump_kw_and_strings("msgstr", t.msgstr, line_prefix)
@@ -45,7 +45,7 @@ defmodule Expo.PO.Composer do
       dump_extracted_comments(t.extracted_comments, line_prefix),
       dump_references(t.references, line_prefix),
       dump_flags(t.flags, line_prefix),
-      dump_previous_messages(t.previous_messages, line_prefix),
+      dump_previous_messages(t.previous_messages, obsolete),
       dump_msgctxt(t.msgctxt, line_prefix),
       dump_kw_and_strings("msgid", t.msgid, line_prefix),
       dump_kw_and_strings("msgid_plural", t.msgid_plural, line_prefix),
@@ -104,28 +104,22 @@ defmodule Expo.PO.Composer do
 
   defp dump_msgctxt(string, line_prefix), do: dump_kw_and_strings("msgctxt", string, line_prefix)
 
-  defp dump_previous_messages(messages, line_prefix) do
-    Enum.map(messages, fn
-      %Message.Singular{msgid: msgid, obsolete: obsolete} ->
-        dump_previous_msgids(msgid, obsolete, line_prefix)
+  defp dump_previous_messages(messages, obsolete) do
+    Enum.map(messages, fn message ->
+      line_prefix = if(obsolete or message.obsolete, do: "#~| ", else: "#| ")
 
-      %Message.Plural{msgid: msgid, msgid_plural: msgid_plural, obsolete: obsolete} ->
-        [
-          dump_previous_msgids(msgid, obsolete, line_prefix),
-          dump_previous_msgids(msgid_plural, obsolete, "msgid_plural", line_prefix)
-        ]
+      [
+        dump_msgctxt(message.msgctxt, line_prefix),
+        dump_kw_and_strings("msgid", message.msgid, line_prefix),
+        dump_previous_msgid_plural(message, line_prefix)
+      ]
     end)
   end
 
-  defp dump_previous_msgids(previous_msgids, obsolete, keyword \\ "msgid", line_prefix) do
-    Enum.map(
-      previous_msgids,
-      &dump_kw_and_strings(keyword, [IO.iodata_to_binary(&1)], [
-        line_prefix,
-        if(obsolete, do: "#~| ", else: "#| ")
-      ])
-    )
-  end
+  defp dump_previous_msgid_plural(%Message.Singular{}, _line_prefix), do: []
+
+  defp dump_previous_msgid_plural(%Message.Plural{msgid_plural: msgid_plural}, line_prefix),
+    do: dump_kw_and_strings("msgid_plural", msgid_plural, line_prefix)
 
   defp escape(str) do
     for <<char <- str>>, into: "", do: escape_char(char)

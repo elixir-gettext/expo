@@ -304,6 +304,35 @@ defmodule Expo.ParserTest do
                """)
     end
 
+    test "works with #~| previous translations" do
+      # GNU gettext writes "#~|" and also reads "#~ #|".
+      for prefix <- ["#~|", "#~ #|"] do
+        assert [
+                 %Message.Plural{
+                   msgid: ["new"],
+                   msgid_plural: ["news"],
+                   previous_messages: [
+                     %Message.Plural{
+                       msgctxt: ["context"],
+                       msgid: ["", "old"],
+                       msgid_plural: ["olds"]
+                     }
+                   ],
+                   obsolete: true
+                 }
+               ] =
+                 parse("""
+                 #{prefix} msgctxt "context"
+                 #{prefix} msgid ""
+                 #{prefix} "old"
+                 #{prefix} msgid_plural "olds"
+                 #~ msgid "new"
+                 #~ msgid_plural "news"
+                 #~ msgstr[0] ""
+                 """)
+      end
+    end
+
     test "works with #| previous translations" do
       assert [
                %Message.Singular{
