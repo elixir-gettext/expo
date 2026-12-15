@@ -250,6 +250,33 @@ defmodule Expo.MOTest do
       end
     end
 
+    for endianness <- [:little, :big] do
+      test "returns an error for a truncated #{endianness} endian file" do
+        mo =
+          %Messages{
+            headers: ["Language: de\n"],
+            messages: [
+              %Message.Singular{msgid: ["Hello"], msgstr: ["Hallo"]},
+              %Message.Plural{
+                msgid: ["One"],
+                msgid_plural: ["Many"],
+                msgstr: %{0 => ["Eins"], 1 => ["Viele"]}
+              }
+            ]
+          }
+          |> MO.compose(endianness: unquote(endianness))
+          |> IO.iodata_to_binary()
+
+        assert {:ok, %Messages{}} = MO.parse_binary(mo)
+
+        # The last byte only terminates the last string, so a file without it is still complete.
+        for size <- 0..(byte_size(mo) - 2) do
+          assert {:error, %InvalidFileError{file: "de.mo"}} =
+                   mo |> binary_part(0, size) |> MO.parse_binary(file: "de.mo")
+        end
+      end
+    end
+
     test "does not parse with invalid header" do
       assert {:error, %InvalidFileError{file: nil}} = MO.parse_binary(<<0>>)
       assert {:error, %InvalidFileError{file: nil}} = MO.parse_binary(<<0::unit(8)-size(32)>>)
