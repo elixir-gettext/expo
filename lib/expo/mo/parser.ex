@@ -12,8 +12,8 @@ defmodule Expo.MO.Parser do
     file = opts[:file]
 
     with {:ok, {endianness, header}} <- parse_header(binary_part(content, 0, 28)),
-         :ok <- check_version(header) do
-      messages = parse_messages(endianness, header, content)
+         :ok <- check_version(header),
+         {:ok, messages} <- parse_messages(endianness, header, content) do
       {headers, top_comments, messages} = Util.extract_meta_headers(messages)
 
       {:ok,
@@ -89,19 +89,39 @@ defmodule Expo.MO.Parser do
   end
 
   defp parse_messages(endianness, header, content) do
-    [
-      header.offset_of_table_with_original_strings,
-      header.offset_of_table_with_message_strings
-    ]
-    |> Enum.map(&read_table(endianness, content, &1, header.number_of_strings))
-    |> zip_with(&to_message/1)
+    %{
+      number_of_strings: number_of_strings,
+      offset_of_table_with_original_strings: original_offset,
+      offset_of_table_with_message_strings: message_offset
+    } = header
+
+    with {:ok, msgids} <- read_table(endianness, content, original_offset, number_of_strings),
+         {:ok, msgstrs} <- read_table(endianness, content, message_offset, number_of_strings) do
+      {:ok, zip_with([msgids, msgstrs], &to_message/1)}
+    end
   end
 
   defp read_table(endianness, content, start_offset, number_of_elements) do
-    endianness
-    |> read_table_headers(binary_part(content, start_offset, number_of_elements * 2 * 4), [])
-    |> Enum.map(fn {offset, length} -> _table_cell = binary_part(content, offset, length) end)
+    with {:ok, table_headers} <- read_bytes(content, start_offset, number_of_elements * 2 * 4) do
+      endianness
+      |> read_table_headers(table_headers, [])
+      |> read_table_cells(content, [])
+    end
   end
+
+  defp read_table_cells([{offset, length} | rest], content, acc) do
+    with {:ok, table_cell} <- read_bytes(content, offset, length) do
+      read_table_cells(rest, content, [table_cell | acc])
+    end
+  end
+
+  defp read_table_cells([], _content, acc), do: {:ok, Enum.reverse(acc)}
+
+  # The offsets and lengths come from the file, so they can point past its end.
+  defp read_bytes(content, offset, length) when offset + length <= byte_size(content),
+    do: {:ok, binary_part(content, offset, length)}
+
+  defp read_bytes(_content, _offset, _length), do: {:error, %InvalidFileError{}}
 
   defp read_table_headers(
          :big = _endianness,
