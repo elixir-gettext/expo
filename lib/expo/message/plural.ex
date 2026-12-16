@@ -36,7 +36,7 @@ defmodule Expo.Message.Plural do
   """
   @type t :: %__MODULE__{
           msgid: Message.msgid(),
-          msgid_plural: [Message.msgid()],
+          msgid_plural: Message.msgid(),
           msgstr: %{required(non_neg_integer()) => Message.msgstr()},
           msgctxt: Message.msgctxt() | nil,
           comments: [String.t()],
