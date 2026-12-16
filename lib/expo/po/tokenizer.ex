@@ -109,9 +109,20 @@ defmodule Expo.PO.Tokenizer do
     tokenize_line(from_next_line, line, true, acc)
   end
 
+  # Previous comment of an obsolete message.
+  defp tokenize_line(<<"#~|", rest::binary>>, line, strip_meta?, acc) do
+    tokenize_line(rest, line, strip_meta?, [{:previous, line} | acc])
+  end
+
   # Obsolete comment.
   defp tokenize_line(<<"#~", rest::binary>>, line, strip_meta?, acc) do
     tokenize_line(rest, line, strip_meta?, [{:obsolete, line} | acc])
+  end
+
+  # Previous comment of an obsolete message, written as "#~ #|". GNU gettext reads this
+  # the same as "#~|", and earlier versions of Expo.PO.compose/1 wrote it.
+  defp tokenize_line(<<"#|", rest::binary>>, line, strip_meta?, [{:obsolete, line} | acc]) do
+    tokenize_line(rest, line, strip_meta?, [{:previous, line} | acc])
   end
 
   # Previous comment.

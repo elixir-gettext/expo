@@ -525,8 +525,8 @@ defmodule Expo.POTest do
 
       assert IO.iodata_to_binary(PO.compose(messages)) == ~S"""
              #~ # comment
-             #~ #| msgid "fo"
-             #~ #~| msgid "fooo"
+             #~| msgid "fo"
+             #~| msgid "fooo"
              #~ msgid "fo"
              #~ "o"
              #~ msgstr "bar"
@@ -566,6 +566,35 @@ defmodule Expo.POTest do
              msgid_plural "hello amigos"
              msgstr[0] "ciao"
              """
+    end
+
+    test "previous messages parse back the same" do
+      for po <- [
+            ~S"""
+            #| msgctxt "old context"
+            #| msgid ""
+            #| "One\n"
+            #| "file"
+            #| msgid_plural ""
+            #| "%{count}\n"
+            #| "files"
+            msgid "One file"
+            msgid_plural "%{count} files"
+            msgstr[0] "Eine Datei"
+            msgstr[1] "%{count} Dateien"
+            """,
+            ~S"""
+            #~| msgctxt "old context"
+            #~| msgid ""
+            #~| "Old\n"
+            #~| "text"
+            #~ msgid "Text"
+            #~ msgstr "Texte"
+            """
+          ] do
+        assert {:ok, messages} = PO.parse_string(po)
+        assert IO.iodata_to_binary(PO.compose(messages)) == po
+      end
     end
   end
 
